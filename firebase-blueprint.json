@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Registered customer profile with verified mobile number and unique referral code.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the customer." },
+        "fullName": { "type": "string", "description": "Customer full name." },
+        "mobileNumber": { "type": "string", "description": "Customer mobile number in India (+91 or 10 digits)." },
+        "email": { "type": "string", "description": "Optional customer email address." },
+        "city": { "type": "string", "description": "Primary Tamil Nadu city or district." },
+        "referralCode": { "type": "string", "description": "Unique uppercase referral code owned by the customer." },
+        "referredByCode": { "type": "string", "description": "Optional referral code used during signup." },
+        "referredByUid": { "type": "string", "description": "Optional UID of the referring customer." },
+        "mobileVerified": { "type": "boolean", "description": "Whether the customer mobile profile is verified." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "fullName", "mobileNumber", "city", "referralCode", "mobileVerified", "createdAt", "updatedAt"]
+    },
+    "ReferralCodeDirectory": {
+      "title": "ReferralCodeDirectory",
+      "description": "Public-by-ID referral code lookup mapping without PII.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Uppercase referral code matching document ID." },
+        "ownerUid": { "type": "string", "description": "Owner Firebase UID." },
+        "ownerFirstName": { "type": "string", "description": "Short non-PII display name of referrer." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." }
+      },
+      "required": ["code", "ownerUid", "ownerFirstName", "createdAt"]
+    },
+    "TariffConfig": {
+      "title": "TariffConfig",
+      "description": "Editable per-vehicle per-km rate and minimum fare configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "vehicleCategory": { "type": "string", "enum": ["HATCHBACK", "SEDAN", "SUV", "PREMIUM"] },
+        "localRatePerKm": { "type": "integer", "description": "Editable local per-km rate in INR." },
+        "localMinFare": { "type": "integer", "description": "Editable local minimum fare in INR." },
+        "localBaseKm": { "type": "integer", "description": "Included base kilometers in local minimum fare." },
+        "outstationRatePerKm": { "type": "integer", "description": "Editable outstation per-km rate in INR." },
+        "outstationMinFare": { "type": "integer", "description": "Editable outstation minimum fare in INR." },
+        "outstationDriverBatta": { "type": "integer", "description": "Editable outstation driver allowance in INR." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "userId",
+        "vehicleCategory",
+        "localRatePerKm",
+        "localMinFare",
+        "localBaseKm",
+        "outstationRatePerKm",
+        "outstationMinFare",
+        "outstationDriverBatta",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaxiBooking": {
+      "title": "TaxiBooking",
+      "description": "Customer taxi booking record for Local or Outstation trips in Tamil Nadu.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Customer Firebase UID." },
+        "bookingRef": { "type": "string", "description": "Human-readable booking reference." },
+        "customerName": { "type": "string", "description": "Passenger full name." },
+        "customerMobile": { "type": "string", "description": "Passenger mobile number." },
+        "tripType": { "type": "string", "enum": ["LOCAL", "OUTSTATION"] },
+        "vehicleCategory": { "type": "string", "enum": ["HATCHBACK", "SEDAN", "SUV", "PREMIUM"] },
+        "pickupAddress": { "type": "string", "description": "Pickup location address." },
+        "pickupLat": { "type": "number", "description": "Pickup latitude." },
+        "pickupLng": { "type": "number", "description": "Pickup longitude." },
+        "dropAddress": { "type": "string", "description": "Drop location address." },
+        "dropLat": { "type": "number", "description": "Drop latitude." },
+        "dropLng": { "type": "number", "description": "Drop longitude." },
+        "distanceKm": { "type": "number", "description": "Travel distance in kilometers." },
+        "ratePerKm": { "type": "integer", "description": "Applied per-km rate in INR." },
+        "minimumFareApplied": { "type": "integer", "description": "Minimum fare floor in INR." },
+        "driverAllowance": { "type": "integer", "description": "Driver allowance in INR." },
+        "estimatedFare": { "type": "integer", "description": "Total estimated trip fare in INR." },
+        "pickupDateMillis": { "type": "integer", "description": "Scheduled pickup epoch milliseconds." },
+        "pickupDateLabel": { "type": "string", "description": "Formatted scheduled date and time." },
+        "referralCodeUsed": { "type": "string", "description": "Optional referral code applied on this booking." },
+        "referrerUid": { "type": "string", "description": "Optional UID of referrer." },
+        "referralRewardType": { "type": "string", "enum": ["APP_VERIFIED", "CUSTOMER_TO_CUSTOMER"] },
+        "referralRewardAmount": { "type": "integer", "description": "Reward amount in INR (0, 5, or 10)." },
+        "status": { "type": "string", "enum": ["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED", "CANCELLED"] },
+        "confirmationChannel": { "type": "string", "enum": ["NONE", "CALL", "WHATSAPP"] },
+        "assignedDriverName": { "type": "string", "description": "Optional assigned driver name." },
+        "assignedVehiclePlate": { "type": "string", "description": "Optional assigned vehicle registration plate." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "userId",
+        "bookingRef",
+        "customerName",
+        "customerMobile",
+        "tripType",
+        "vehicleCategory",
+        "pickupAddress",
+        "pickupLat",
+        "pickupLng",
+        "dropAddress",
+        "dropLat",
+        "dropLng",
+        "distanceKm",
+        "ratePerKm",
+        "minimumFareApplied",
+        "driverAllowance",
+        "estimatedFare",
+        "pickupDateMillis",
+        "pickupDateLabel",
+        "referralRewardAmount",
+        "status",
+        "confirmationChannel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReferralReward": {
+      "title": "ReferralReward",
+      "description": "Booking-keyed referral reward ledger preventing duplicate rewards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Customer Firebase UID." },
+        "bookingId": { "type": "string", "description": "Booking ID matching document ID." },
+        "bookingRef": { "type": "string", "description": "Booking reference string." },
+        "rewardType": { "type": "string", "enum": ["APP_VERIFIED", "CUSTOMER_TO_CUSTOMER"] },
+        "rewardAmount": { "type": "integer", "description": "5 for APP_VERIFIED or 10 for CUSTOMER_TO_CUSTOMER." },
+        "referralCodeUsed": { "type": "string", "description": "Referral code used." },
+        "referrerUid": { "type": "string", "description": "Referrer UID (or DRIVEBEE_APP for app referral)." },
+        "status": { "type": "string", "enum": ["PENDING", "CREDITED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": [
+        "userId",
+        "bookingId",
+        "bookingRef",
+        "rewardType",
+        "rewardAmount",
+        "referralCodeUsed",
+        "referrerUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DispatchSettings": {
+      "title": "DispatchSettings",
+      "description": "Dispatch phone and WhatsApp contact settings for booking confirmations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "dispatchPhone": { "type": "string", "description": "Dispatch phone number." },
+        "dispatchWhatsApp": { "type": "string", "description": "Dispatch WhatsApp number." },
+        "defaultCity": { "type": "string", "description": "Default Tamil Nadu hub city." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of update." }
+      },
+      "required": ["userId", "dispatchPhone", "dispatchWhatsApp", "defaultCity", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CustomerProfile" },
+      "description": "Private customer registration profile and mobile number."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCodeDirectory" },
+      "description": "Non-PII lookup index for referral code verification."
+    },
+    "/users/{userId}/tariff_configs/{vehicleCategory}": {
+      "schema": { "$ref": "#/entities/TariffConfig" },
+      "description": "Editable per-km and minimum fare tariff settings per vehicle category."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/TaxiBooking" },
+      "description": "User-scoped taxi booking records."
+    },
+    "/users/{userId}/referrals/{bookingId}": {
+      "schema": { "$ref": "#/entities/ReferralReward" },
+      "description": "Booking-keyed referral reward ledger (one reward per eligible booking)."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/DispatchSettings" },
+      "description": "Dispatch Call and WhatsApp confirmation contact settings."
+    }
+  }
+}

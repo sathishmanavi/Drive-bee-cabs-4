@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Drive Bee Taxi</string>
+    <string name="brand_title">DRIVE BEE CABS</string>
+    <string name="brand_subtitle">Tamil Nadu Luxury Mobility</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="complete_registration">Complete Customer Registration</string>
+    <string name="nav_book">Book Ride</string>
+    <string name="nav_bookings">My Bookings</string>
+    <string name="nav_fares">Tariff</string>
+    <string name="nav_referrals">Referrals</string>
+    <string name="error_invalid_mobile">Enter a valid 10-digit Indian mobile number.</string>
+    <string name="error_missing_locations">Select both pickup and drop locations on the map.</string>
+    <string name="error_invalid_distance">Enter a valid travel distance in KM (1 - 5000).</string>
+</resources>

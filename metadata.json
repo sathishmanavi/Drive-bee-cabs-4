@@ -1,0 +1,6 @@
+{
+  "name": "Drive Bee Taxi",
+  "description": "DRIVE BEE CABS luxury Tamil Nadu taxi booking app with OpenStreetMap pickup/drop selection, transparent local & outstation fares, Call/WhatsApp confirmation, and verified referral rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

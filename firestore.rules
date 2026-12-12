@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 12 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidMobile(phone) {
+      return phone is string && phone.size() >= 10 && phone.size() <= 15 && phone.matches('^(\\+91)?[6-9][0-9]{9}$');
+    }
+
+    function isValidVehicleCategory(cat) {
+      return cat in ['HATCHBACK', 'SEDAN', 'SUV', 'PREMIUM'];
+    }
+
+    function isValidTripType(t) {
+      return t in ['LOCAL', 'OUTSTATION'];
+    }
+
+    function isValidCustomerProfile(data, userId) {
+      return data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             isValidMobile(data.mobileNumber) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 60 &&
+             isValidCode(data.referralCode) &&
+             (!('referredByCode' in data) || (isValidCode(data.referredByCode) && data.referredByCode != data.referralCode)) &&
+             (!('referredByUid' in data) || (data.referredByUid is string && data.referredByUid.size() >= 1 && data.referredByUid.size() <= 128 && data.referredByUid != userId)) &&
+             data.mobileVerified is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReferralCodeDir(data, code) {
+      return data.code == code &&
+             isValidCode(data.code) &&
+             data.ownerUid == request.auth.uid &&
+             data.ownerFirstName is string && data.ownerFirstName.size() >= 1 && data.ownerFirstName.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTariffConfig(data, userId, vehicleCategory) {
+      return data.userId == userId &&
+             data.vehicleCategory == vehicleCategory &&
+             isValidVehicleCategory(data.vehicleCategory) &&
+             data.localRatePerKm is int && data.localRatePerKm >= 0 && data.localRatePerKm <= 5000 &&
+             data.localMinFare is int && data.localMinFare >= 0 && data.localMinFare <= 100000 &&
+             data.localBaseKm is int && data.localBaseKm >= 0 && data.localBaseKm <= 500 &&
+             data.outstationRatePerKm is int && data.outstationRatePerKm >= 0 && data.outstationRatePerKm <= 5000 &&
+             data.outstationMinFare is int && data.outstationMinFare >= 0 && data.outstationMinFare <= 200000 &&
+             data.outstationDriverBatta is int && data.outstationDriverBatta >= 0 && data.outstationDriverBatta <= 20000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTaxiBooking(data, userId) {
+      return data.userId == userId &&
+             data.bookingRef is string && data.bookingRef.size() >= 6 && data.bookingRef.size() <= 32 &&
+             data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+             isValidMobile(data.customerMobile) &&
+             isValidTripType(data.tripType) &&
+             isValidVehicleCategory(data.vehicleCategory) &&
+             data.pickupAddress is string && data.pickupAddress.size() >= 3 && data.pickupAddress.size() <= 240 &&
+             data.pickupLat is number && data.pickupLat >= -90.0 && data.pickupLat <= 90.0 &&
+             data.pickupLng is number && data.pickupLng >= -180.0 && data.pickupLng <= 180.0 &&
+             data.dropAddress is string && data.dropAddress.size() >= 3 && data.dropAddress.size() <= 240 &&
+             data.dropLat is number && data.dropLat >= -90.0 && data.dropLat <= 90.0 &&
+             data.dropLng is number && data.dropLng >= -180.0 && data.dropLng <= 180.0 &&
+             data.distanceKm is number && data.distanceKm >= 1.0 && data.distanceKm <= 5000.0 &&
+             data.ratePerKm is int && data.ratePerKm >= 0 && data.ratePerKm <= 5000 &&
+             data.minimumFareApplied is int && data.minimumFareApplied >= 0 && data.minimumFareApplied <= 200000 &&
+             data.driverAllowance is int && data.driverAllowance >= 0 && data.driverAllowance <= 20000 &&
+             data.estimatedFare is int && data.estimatedFare >= 0 && data.estimatedFare <= 5000000 &&
+             data.pickupDateMillis is int && data.pickupDateMillis > 0 &&
+             data.pickupDateLabel is string && data.pickupDateLabel.size() >= 4 && data.pickupDateLabel.size() <= 60 &&
+             (!('referralCodeUsed' in data) || isValidCode(data.referralCodeUsed)) &&
+             (!('referrerUid' in data) || (data.referrerUid is string && data.referrerUid.size() >= 1 && data.referrerUid.size() <= 128 && data.referrerUid != userId)) &&
+             (!('referralRewardType' in data) || data.referralRewardType in ['APP_VERIFIED', 'CUSTOMER_TO_CUSTOMER']) &&
+             data.referralRewardAmount is int && data.referralRewardAmount in [0, 5, 10] &&
+             data.status in ['PENDING_CONFIRMATION', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] &&
+             data.confirmationChannel in ['NONE', 'CALL', 'WHATSAPP'] &&
+             (!('assignedDriverName' in data) || (data.assignedDriverName is string && data.assignedDriverName.size() >= 1 && data.assignedDriverName.size() <= 80)) &&
+             (!('assignedVehiclePlate' in data) || (data.assignedVehiclePlate is string && data.assignedVehiclePlate.size() >= 1 && data.assignedVehiclePlate.size() <= 24)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReferralReward(data, userId, bookingId) {
+      return data.userId == userId &&
+             data.bookingId == bookingId &&
+             data.bookingRef is string && data.bookingRef.size() >= 6 && data.bookingRef.size() <= 32 &&
+             data.rewardType in ['APP_VERIFIED', 'CUSTOMER_TO_CUSTOMER'] &&
+             data.rewardAmount is int &&
+             ((data.rewardType == 'APP_VERIFIED' && data.rewardAmount == 5) ||
+              (data.rewardType == 'CUSTOMER_TO_CUSTOMER' && data.rewardAmount == 10)) &&
+             isValidCode(data.referralCodeUsed) &&
+             data.referrerUid is string && data.referrerUid.size() >= 1 && data.referrerUid.size() <= 128 &&
+             data.referrerUid != userId &&
+             data.status in ['PENDING', 'CREDITED', 'CANCELLED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDispatchSettings(data, userId) {
+      return data.userId == userId &&
+             data.dispatchPhone is string && data.dispatchPhone.size() <= 20 &&
+             data.dispatchWhatsApp is string && data.dispatchWhatsApp.size() <= 20 &&
+             data.defaultCity is string && data.defaultCity.size() >= 2 && data.defaultCity.size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // 1. Referral code lookup directory (exact get only; no list scraping; no PII)
+    match /referral_codes/{code} {
+      allow get: if isSignedIn() && isValidCode(code);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidCode(code) &&
+                       !exists(/databases/$(database)/documents/referral_codes/$(code)) &&
+                       incoming().keys().hasAll(['code', 'ownerUid', 'ownerFirstName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['code', 'ownerUid', 'ownerFirstName', 'createdAt']) &&
+                       isValidReferralCodeDir(incoming(), code);
+      allow update, delete: if false;
+    }
+
+    // 2. Private customer profiles
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'mobileNumber', 'city', 'referralCode', 'mobileVerified', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'mobileNumber', 'email', 'city', 'referralCode', 'referredByCode', 'referredByUid', 'mobileVerified', 'createdAt', 'updatedAt']) &&
+                       isValidCustomerProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidCustomerProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().referralCode == existing().referralCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobileNumber', 'email', 'city', 'mobileVerified', 'updatedAt']);
+
+      allow delete: if false;
+
+      // 3. Editable per-vehicle tariff configurations
+      match /tariff_configs/{vehicleCategory} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidVehicleCategory(vehicleCategory);
+
+        allow create: if isOwner(userId) &&
+                         isValidVehicleCategory(vehicleCategory) &&
+                         incoming().keys().hasAll(['userId', 'vehicleCategory', 'localRatePerKm', 'localMinFare', 'localBaseKm', 'outstationRatePerKm', 'outstationMinFare', 'outstationDriverBatta', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'vehicleCategory', 'localRatePerKm', 'localMinFare', 'localBaseKm', 'outstationRatePerKm', 'outstationMinFare', 'outstationDriverBatta', 'createdAt', 'updatedAt']) &&
+                         isValidTariffConfig(incoming(), userId, vehicleCategory);
+
+        allow update: if isOwner(userId) &&
+                         isValidVehicleCategory(vehicleCategory) &&
+                         isValidTariffConfig(incoming(), userId, vehicleCategory) &&
+                         incoming().userId == existing().userId &&
+                         incoming().vehicleCategory == existing().vehicleCategory &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'localRatePerKm', 'localMinFare', 'localBaseKm',
+                           'outstationRatePerKm', 'outstationMinFare', 'outstationDriverBatta', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      // 4. Customer bookings
+      match /bookings/{bookingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(bookingId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().status == 'PENDING_CONFIRMATION' &&
+                         incoming().keys().hasAll([
+                           'userId', 'bookingRef', 'customerName', 'customerMobile',
+                           'tripType', 'vehicleCategory', 'pickupAddress', 'pickupLat', 'pickupLng',
+                           'dropAddress', 'dropLat', 'dropLng', 'distanceKm', 'ratePerKm',
+                           'minimumFareApplied', 'driverAllowance', 'estimatedFare',
+                           'pickupDateMillis', 'pickupDateLabel', 'referralRewardAmount',
+                           'status', 'confirmationChannel', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bookingRef', 'customerName', 'customerMobile',
+                           'tripType', 'vehicleCategory', 'pickupAddress', 'pickupLat', 'pickupLng',
+                           'dropAddress', 'dropLat', 'dropLng', 'distanceKm', 'ratePerKm',
+                           'minimumFareApplied', 'driverAllowance', 'estimatedFare',
+                           'pickupDateMillis', 'pickupDateLabel', 'referralCodeUsed', 'referrerUid',
+                           'referralRewardType', 'referralRewardAmount', 'status', 'confirmationChannel',
+                           'assignedDriverName', 'assignedVehiclePlate', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTaxiBooking(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidTaxiBooking(incoming(), userId) &&
+                         !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+                         incoming().userId == existing().userId &&
+                         incoming().bookingRef == existing().bookingRef &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().referralRewardAmount == existing().referralRewardAmount &&
+                         (
+                           // Action: Confirm via Call or WhatsApp
+                           (incoming().status == 'CONFIRMED' &&
+                            incoming().confirmationChannel in ['CALL', 'WHATSAPP'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'confirmationChannel', 'updatedAt'])) ||
+                           // Action: Assign driver/vehicle for future multi-driver dispatch
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['assignedDriverName', 'assignedVehiclePlate', 'status', 'updatedAt'])) ||
+                           // Action: Verify & Complete Trip
+                           (incoming().status == 'COMPLETED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                           // Action: Cancel booking
+                           (incoming().status == 'CANCELLED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+
+        allow delete: if false;
+      }
+
+      // 5. Referral rewards ledger (keyed by bookingId to prevent duplicates)
+      match /referrals/{bookingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(bookingId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll([
+                           'userId', 'bookingId', 'bookingRef', 'rewardType',
+                           'rewardAmount', 'referralCodeUsed', 'referrerUid',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'bookingId', 'bookingRef', 'rewardType',
+                           'rewardAmount', 'referralCodeUsed', 'referrerUid',
+                           'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidReferralReward(incoming(), userId, bookingId) &&
+                         existsAfter(/databases/$(database)/documents/users/$(userId)/bookings/$(bookingId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidReferralReward(incoming(), userId, bookingId) &&
+                         existing().status == 'PENDING' &&
+                         incoming().userId == existing().userId &&
+                         incoming().bookingId == existing().bookingId &&
+                         incoming().rewardType == existing().rewardType &&
+                         incoming().rewardAmount == existing().rewardAmount &&
+                         incoming().referrerUid == existing().referrerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                         (
+                           (incoming().status == 'CREDITED' &&
+                            getAfter(/databases/$(database)/documents/users/$(userId)/bookings/$(bookingId)).data.status == 'COMPLETED') ||
+                           (incoming().status == 'CANCELLED' &&
+                            getAfter(/databases/$(database)/documents/users/$(userId)/bookings/$(bookingId)).data.status == 'CANCELLED')
+                         );
+
+        allow delete: if false;
+      }
+
+      // 6. Dispatch contact settings
+      match /settings/{settingId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(settingId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().keys().hasAll(['userId', 'dispatchPhone', 'dispatchWhatsApp', 'defaultCity', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'dispatchPhone', 'dispatchWhatsApp', 'defaultCity', 'createdAt', 'updatedAt']) &&
+                         isValidDispatchSettings(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         isValidDispatchSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dispatchPhone', 'dispatchWhatsApp', 'defaultCity', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
